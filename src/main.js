@@ -94,8 +94,10 @@ function buildMenu() {
 /* ---------- media store ---------- */
 const FILTERS = { image: [{ name: 'Images', extensions: KINDS.image }], video: [{ name: 'Video (WebM with alpha, MP4, MOV)', extensions: KINDS.video }], font: [{ name: 'Fonts', extensions: KINDS.font }] };
 ipcMain.handle('media:import', async (e, kind) => {
-  const r = await dialog.showOpenDialog(mainWin, { title: 'Choose ' + kind, filters: FILTERS[kind] || FILTERS.image, properties: ['openFile'] });
+  const seq = kind === 'sequence';
+  const r = await dialog.showOpenDialog(mainWin, { title: seq ? 'Choose the frames of the image sequence' : 'Choose ' + kind, filters: FILTERS[kind] || FILTERS.image, properties: seq ? ['openFile', 'multiSelections'] : ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
+  if (seq) { const files = r.filePaths.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); return { urls: files.map(f => media.storeFile(f)), name: path.basename(files[0]), base: path.basename(files[0]).replace(/\.[^.]+$/, '') }; }
   const f = r.filePaths[0];
   return { url: media.storeFile(f), name: path.basename(f), base: path.basename(f).replace(/\.[^.]+$/, '') };
 });

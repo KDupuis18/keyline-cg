@@ -9,7 +9,7 @@
   const LOGO = svgURI(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><path d='M60 6 104 22v38c0 28-20 46-44 54C36 106 16 88 16 60V22z' fill='#111' stroke='#fff' stroke-width='5'/><path d='M32 40l22 10-22 10M88 40l-22 10 22 10M40 82l20-8 20 8' fill='none' stroke='#fb4f14' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/></svg>`);
 
   const SHADOW = { shadowOn: false, shadowColor: '#000000', shadowOpacity: 60, shadowBlur: 12, shadowDist: 6, shadowAngle: 45 };
-  const TEXTP = { font: 'Barlow Condensed', size: 56, weight: 700, color: '#ffffff', align: 'left', upper: false, italic: false, tracking: 0, strokeColor: '#000000', strokeW: 0 };
+  const TEXTP = { font: 'Barlow Condensed', size: 56, weight: 700, color: '#ffffff', align: 'left', valign: 'center', stretch: 'normal', upper: false, italic: false, tracking: 0, strokeColor: '#000000', strokeW: 0 };
   const DEF = {
     text: Object.assign({ text: 'New Text', squeeze: true }, TEXTP, SHADOW),
     rect: Object.assign({ fill: '#d4141c', fill2: '', angle: 180, radius: 0, skew: 0, stroke: '#ffffff', strokeW: 0, shape: 'rect' }, SHADOW),
@@ -17,14 +17,17 @@
     clock: Object.assign({}, TEXTP, { format: 'HH:MM:SS', mode: 'time', timer: 'GAME', size: 44, align: 'center' }, SHADOW),
     ticker: Object.assign({}, TEXTP, { items: 'First headline\nSecond headline\nThird headline', mode: 'crawl', speed: 160, sep: '   •   ', size: 44, color: '#ffffff' }, SHADOW),
     video: Object.assign({ src: '', fit: 'cover', loop: true }, SHADOW),
+    sequence: Object.assign({ frames: [], fit: 'cover' }, SHADOW),
     text3d: Object.assign({ text: '3D TEXT', font: 'Oswald', weight: 700, size: 160, color: '#f2c200', sideColor: '#8a5a00', depth: 30, bevel: 3, metal: 0.4, rough: 0.35, lightAngle: 35, align: 'center' }, SHADOW, { shadowOn: true, shadowBlur: 18, shadowDist: 10 })
   };
   const CONTENT_KEYS = ['text', 'src', 'items'];
 
   /* ---------- keyframes ---------- */
-  const PROPS = ['x', 'y', 'w', 'h', 'alpha', 'scale', 'rotation', 'rotX', 'rotY', 'clipL', 'clipR'];
-  const PROP_LABEL = { x: 'Position X', y: 'Position Y', w: 'Width', h: 'Height', alpha: 'Alpha', scale: 'Scale %', rotation: 'Rotation Z°', rotX: 'Rotation X° (3D)', rotY: 'Rotation Y° (3D)', clipL: 'Crop left %', clipR: 'Crop right %' };
-  const PDEF = { alpha: 100, scale: 100, rotation: 0, rotX: 0, rotY: 0, clipL: 0, clipR: 0 };
+  const PROPS = ['x', 'y', 'w', 'h', 'alpha', 'scale', 'rotation', 'rotX', 'rotY', 'clipL', 'clipR', 'clipT', 'clipB'];
+  // image sequences add a playhead track (0–100 % through the frames)
+  const propsFor = o => o.type === 'sequence' ? [...PROPS, 'seq'] : PROPS;
+  const PROP_LABEL = { x: 'Position X', y: 'Position Y', w: 'Width', h: 'Height', alpha: 'Alpha', scale: 'Scale %', rotation: 'Rotation Z°', rotX: 'Rotation X° (3D)', rotY: 'Rotation Y° (3D)', clipL: 'Crop left %', clipR: 'Crop right %', clipT: 'Crop top %', clipB: 'Crop bottom %', seq: 'Sequence %' };
+  const PDEF = { alpha: 100, scale: 100, rotation: 0, rotX: 0, rotY: 0, clipL: 0, clipR: 0, clipT: 0, clipB: 0, seq: 100 };
   const EASES = [['linear', 'Linear'], ['inout', 'Ease in-out'], ['in', 'Ease in'], ['out', 'Ease out'], ['hold', 'Hold']];
   const EASE = {
     linear: t => t,
@@ -177,7 +180,7 @@
     return `drop-shadow(${(Math.cos(a) * d).toFixed(1)}px ${(Math.sin(a) * d).toFixed(1)}px ${Math.max(0, +p.shadowBlur || 0)}px ${hexA(p.shadowColor || '#000000', p.shadowOpacity ?? 60)})`;
   }
   function textStyle(s, p) {
-    s.fontFamily = `"${p.font}","Arial Narrow",Arial,sans-serif`; s.fontSize = p.size + 'px'; s.fontWeight = p.weight; s.color = p.color;
+    s.fontFamily = `"${p.font}","Barlow Condensed","Arial Narrow",Arial,sans-serif`; s.fontStretch = p.stretch || 'normal'; s.fontSize = p.size + 'px'; s.fontWeight = p.weight; s.color = p.color;
     s.letterSpacing = (p.tracking || 0) + 'px'; s.fontStyle = p.italic ? 'italic' : 'normal'; s.textTransform = p.upper ? 'uppercase' : 'none';
     if (+p.strokeW) { s.webkitTextStroke = `${p.strokeW * 2}px ${p.strokeColor}`; s.paintOrder = 'stroke fill'; }
   }
@@ -201,7 +204,7 @@
       if (SHAPES[p.shape]) f.style.clipPath = SHAPES[p.shape];
       d.append(f);
     } else if (o.type === 'text' || o.type === 'clock') {
-      textStyle(d.style, p); d.style.justifyContent = JUST[p.align] || 'flex-start';
+      textStyle(d.style, p); d.style.justifyContent = JUST[p.align] || 'flex-start'; d.style.alignItems = { top: 'flex-start', bottom: 'flex-end' }[p.valign] || 'center';
       const sp = document.createElement('span');
       sp.textContent = o.type === 'clock' ? clockText(p) : String(p.text ?? '');
       sp.style.transformOrigin = { left: '0 50%', center: '50% 50%', right: '100% 50%' }[p.align] || '0 50%';
@@ -231,6 +234,13 @@
       d.append(track);
       d._tk = { track, speed: +p.speed || 120, roll: p.mode === 'roll', t0: performance.now(), cycle: 0 };
       if (items.length) tickers.add(d);
+    } else if (o.type === 'sequence') {
+      const frames = Array.isArray(p.frames) ? p.frames : [];
+      const im = document.createElement('img'); im.alt = ''; im.draggable = false; im.style.objectFit = p.fit || 'cover';
+      d.classList.add('go-img');
+      d.append(im);
+      // keep every frame decoded so stepping through them never flashes
+      d._seq = { im, frames, cur: -1, cache: frames.map(u => { const i = new Image(); i.src = u; return i; }) };
     } else if (o.type === 'text3d') {
       const c = document.createElement('canvas'); c.className = 'c3d';
       d.append(c); d._3d = { canvas: c, key: '' };
@@ -242,7 +252,8 @@
     const g = p => valueAt(o, p, f);
     const x = g('x'), y = g('y'), w = Math.max(0, g('w')), h = Math.max(0, g('h'));
     const a = Math.max(0, Math.min(100, g('alpha'))), sc = g('scale'), r = g('rotation'), rx = g('rotX'), ry = g('rotY');
-    const cl = Math.max(0, Math.min(100, g('clipL'))), cr = Math.max(0, Math.min(100, g('clipR')));
+    const pc = v => Math.max(0, Math.min(100, v));
+    const cl = pc(g('clipL')), cr = pc(g('clipR')), ct = pc(g('clipT')), cb = pc(g('clipB'));
     const s = el.style;
     s.left = x + 'px'; s.top = y + 'px'; s.width = w + 'px'; s.height = h + 'px'; s.opacity = a / 100;
     const is3d = o.type === 'text3d';
@@ -251,20 +262,28 @@
     if (!is3d && r) t.push(`rotate(${r}deg)`);
     if (sc !== 100) t.push(`scale(${sc / 100})`);
     s.transform = t.join(' ');
-    // crop (percent of own width) intersected with an optional mask object's box
-    let L = cl / 100 * w, R = cr / 100 * w, T = 0, B = 0, clip = cl > 0 || cr > 0;
+    // crops (percent of own box) intersected with the boxes of its mask chain (a mask can itself be masked)
+    const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
+    let L = cl / 100 * w, R = cr / 100 * w, T = ct / 100 * h, B = cb / 100 * h, masked = false;
     if (o.mask && scene) {
-      const m = scene.objects.find(z => z.id === o.mask);
-      if (m) {
-        const mx = valueAt(m, 'x', f), my = valueAt(m, 'y', f), mw = valueAt(m, 'w', f), mh = valueAt(m, 'h', f);
+      const seen = new Set([o.id]);
+      let m = scene.objects.find(z => z.id === o.mask);
+      while (m && !seen.has(m.id) && seen.size < 8) {
+        seen.add(m.id); masked = true;
+        const mx = valueAt(m, 'x', f), my = valueAt(m, 'y', f), mw = Math.max(0, valueAt(m, 'w', f)), mh = Math.max(0, valueAt(m, 'h', f));
         L = Math.max(L, mx - x); T = Math.max(T, my - y); R = Math.max(R, (x + w) - (mx + mw)); B = Math.max(B, (y + h) - (my + mh));
-        clip = true;
+        m = m.mask ? scene.objects.find(z => z.id === m.mask) : null;
       }
     }
-    if (clip) {
-      const pad = o.mask ? 0 : 10000; // crops leave room above/below for text descenders and shadows
-      s.clipPath = `inset(${o.mask ? T + 'px' : -pad + 'px'} ${Math.max(0, R)}px ${o.mask ? B + 'px' : -pad + 'px'} ${Math.max(0, L)}px)`;
+    if (hasCrop || masked) {
+      // with no top/bottom crop or mask, leave room above/below for descenders and shadows
+      const open = !masked && ct === 0 && cb === 0;
+      s.clipPath = `inset(${open ? '-10000px' : T + 'px'} ${Math.max(0, R)}px ${open ? '-10000px' : B + 'px'} ${Math.max(0, L)}px)`;
     } else s.clipPath = '';
+    if (el._seq && el._seq.frames.length) {
+      const n = el._seq.frames.length, i = Math.max(0, Math.min(n - 1, Math.round(pc(g('seq')) / 100 * (n - 1))));
+      if (i !== el._seq.cur) { el._seq.cur = i; el._seq.im.src = el._seq.frames[i]; }
+    }
     if (el._sq) {
       const sp = el.firstElementChild;
       if (!el._nat) { const n = sp.offsetWidth; if (n) el._nat = n; }
@@ -286,7 +305,11 @@
     constructor(container, scene, data, opts) { this.c = container; this.scene = scene; this.data = data || {}; this.opts = opts || {}; this.f = 0; this.raf = 0; this.playing = false; this.onFrame = null; this.build(); }
     build() {
       this.c.replaceChildren(); this.pairs = [];
-      for (const o of this.scene.objects) { if (!o.visible) continue; const el = makeEl(o, this.data[o.id], this.opts); this.c.append(el); this.pairs.push([el, o]); }
+      for (const o of this.scene.objects) {
+        const ov = this.data[o.id];
+        if (!(ov && ov.vis != null ? ov.vis : o.visible)) continue; // per-take Show/Hide overrides the scene
+        const el = makeEl(o, ov, this.opts); this.c.append(el); this.pairs.push([el, o]);
+      }
       this.seek(this.f);
     }
     seek(f) { this.f = f; for (const [el, o] of this.pairs) applyFrame(el, o, f, this.scene); if (this.onFrame) this.onFrame(f); }
@@ -307,7 +330,27 @@
     }
     playIn(done) { this.play(0, tlOf(this.scene).pause, done); }
     playOut(done) { const tl = tlOf(this.scene); this.play(Math.max(this.f, tl.pause), tl.end, done); }
-    update(scene, data) { this.scene = scene; this.data = data || {}; this.build(); }
+    /* Rebuild with new data. Objects whose value changed and that have an "on data change" effect
+       cross-fade (or flip) from the old value to the new one, instead of popping. */
+    update(scene, data) {
+      const old = this.data || {}, next = data || {}, ghosts = [];
+      const changed = o => JSON.stringify(old[o.id] || null) !== JSON.stringify(next[o.id] || null);
+      for (const [el, o] of this.pairs) if (o.onChange && o.onChange !== 'none' && changed(o) && el.isConnected) { const g = el.cloneNode(true); g._k = o.onChange; ghosts.push([g, el, o]); }
+      this.scene = scene; this.data = next; this.build();
+      for (const [g, , o] of ghosts) {
+        const fresh = this.pairs.find(([, x]) => x.id === o.id);
+        const after = fresh ? fresh[0] : null;
+        if (after) after.after(g); else this.c.append(g);
+        const dur = 320, ease = 'cubic-bezier(.4,0,.2,1)';
+        if (g._k === 'flip') {
+          g.animate([{ transform: (g.style.transform || '') + ' perspective(800px) rotateX(0deg)' }, { transform: (g.style.transform || '') + ' perspective(800px) rotateX(90deg)' }], { duration: dur / 2, easing: ease, fill: 'forwards' }).onfinish = () => g.remove();
+          if (after) after.animate([{ transform: (after.style.transform || '') + ' perspective(800px) rotateX(-90deg)' }, { transform: (after.style.transform || '') + ' perspective(800px) rotateX(0deg)' }], { duration: dur / 2, delay: dur / 2, easing: ease, fill: 'backwards' });
+        } else {
+          g.animate([{ opacity: g.style.opacity || 1 }, { opacity: 0 }], { duration: dur, easing: ease, fill: 'forwards' }).onfinish = () => g.remove();
+          if (after) after.animate([{ opacity: 0 }, { opacity: after.style.opacity || 1 }], { duration: dur, easing: ease, fill: 'backwards' });
+        }
+      }
+    }
     destroy() { this.stop(); this.c.replaceChildren(); }
   }
 
@@ -384,6 +427,6 @@
     return s;
   }
 
-  window.KL = { W, H, SIL, LOGO, DEF, CONTENT_KEYS, SHAPES, PROPS, PROP_LABEL, PDEF, EASES, PRESETS, valueAt, isAnimated, keyAt, setKey, delKey, allKeyFrames, tlOf, applyPreset, presetTimeline, presetObject,
+  window.KL = { W, H, SIL, LOGO, DEF, CONTENT_KEYS, SHAPES, PROPS, propsFor, PROP_LABEL, PDEF, EASES, PRESETS, valueAt, isAnimated, keyAt, setKey, delKey, allKeyFrames, tlOf, applyPreset, presetTimeline, presetObject,
     fmtClock, fmtTimer, timerValue, timers, setTimers, setFonts, registerFonts, makeEl, applyFrame, Player, Program, fitStage, base, redraw3d, shadowCss };
 })();

@@ -27,8 +27,8 @@ function h(tag, attrs = {}, ...kids) {
 const BUILTIN_FONTS = ['Barlow Condensed', 'Oswald', 'Anton', 'Teko', 'Roboto Condensed', 'Archivo Narrow', 'Bebas Neue'];
 const fontList = () => [...BUILTIN_FONTS, ...(P.fonts || []).map(f => f.family)];
 const MATERIALS = [['White', '#ffffff'], ['Silver', '#e9ecf1'], ['Steel', '#9aa3b0'], ['Graphite', '#3a3f47'], ['Ink', '#111111'], ['Black', '#000000'], ['News Red', '#d4141c'], ['Oxblood', '#8f0d12'], ['Team Orange', '#fb4f14'], ['Amber', '#ffa21a'], ['Gold', '#f2c200'], ['Pitch Green', '#2bb24c'], ['Navy', '#0d3b66'], ['Sky', '#1b6fa8'], ['Royal', '#2b6be0'], ['Violet', '#6b3fd1'], ['Magenta', '#c2187a'], ['Teal', '#00a6a6']];
-const TYPE_LETTER = { text: 'T', rect: 'Q', image: 'I', clock: 'C', ticker: 'K', video: 'V', text3d: '3' };
-const TYPE_NAME = { text: 'Text', rect: 'Quad', image: 'Image', clock: 'Clock', ticker: 'Ticker', video: 'Video', text3d: '3D Text' };
+const TYPE_LETTER = { text: 'T', rect: 'Q', image: 'I', clock: 'C', ticker: 'K', video: 'V', text3d: '3', sequence: 'S' };
+const TYPE_NAME = { text: 'Text', rect: 'Quad', image: 'Image', clock: 'Clock', ticker: 'Ticker', video: 'Video', text3d: '3D Text', sequence: 'Image sequence' };
 function O(type, name, x, y, w, hh, p = {}, extra = {}) {
   const a = Object.assign({ in: 'fade', delay: 0, dur: 450 }, extra.anim || {});
   return { id: uid(), name, type, x, y, w, h: hh, alpha: 100, visible: true, published: !!extra.published, anim: a,
@@ -304,6 +304,7 @@ function resolvedData(t) {
     if (!o || !v) continue;
     const r = {};
     for (const k of ['text', 'src', 'items']) if (v[k] != null && v[k] !== '') r[k] = v[k];
+    if (v.vis != null) r.vis = v.vis;
     if (v.link) {
       const res = dlValue(v.link);
       if (res.ok) {
@@ -570,6 +571,7 @@ function textFields(g, F, C, p, o) {
   F('Weight', C.sel(['300', '400', '500', '600', '700', '800', '900'], String(p.weight), v => { p.weight = +v; }));
   F('Color', C.col(p.color, v => { p.color = v; }));
   F('Justify', C.sel([['left', 'Left'], ['center', 'Center'], ['right', 'Right']], p.align, v => { p.align = v; }));
+  if (o.type !== 'text3d') { F('Vertical', C.sel([['top', 'Top'], ['center', 'Middle'], ['bottom', 'Bottom']], p.valign || 'center', v => { p.valign = v; })); F('Width style', C.sel([['normal', 'Normal'], ['condensed', 'Condensed'], ['semi-condensed', 'Semi-condensed'], ['expanded', 'Expanded']], p.stretch || 'normal', v => { p.stretch = v; })); }
   if (o.type !== 'text3d') {
     F('Tracking', C.num(p.tracking || 0, v => { p.tracking = v; }));
     F('Style', h('span', { class: 'chkrow' }, C.chk('Upper', !!p.upper, v => { p.upper = v; }), C.chk('Italic', !!p.italic, v => { p.italic = v; }), o.type === 'text' ? C.chk('Squeeze', p.squeeze !== false, v => { p.squeeze = v; }) : null));
@@ -580,7 +582,7 @@ function textFields(g, F, C, p, o) {
 function renderInspector() {
   const box = $('#inspBody'); box.replaceChildren();
   const sc = curScene(), o = selObj();
-  const styleTab = o ? { text: 'Text', rect: 'Fill', image: 'Image', clock: 'Clock', ticker: 'Ticker', video: 'Video', text3d: '3D Text' }[o.type] : null;
+  const styleTab = o ? { text: 'Text', rect: 'Fill', image: 'Image', clock: 'Clock', ticker: 'Ticker', video: 'Video', text3d: '3D Text', sequence: 'Sequence' }[o.type] : null;
   const tabs = o ? [['object', 'Transform'], ['style', styleTab], ['anim', 'Animation']] : [['scene', 'Scene']];
   if (!tabs.some(t => t[0] === ui.inspTab)) ui.inspTab = tabs[0][0];
   $('#inspTabs').replaceChildren(...tabs.map(([k, l]) => h('button', { class: 'tab' + (ui.inspTab === k ? ' on' : ''), onclick: () => { ui.inspTab = k; renderInspector(); } }, l)));
@@ -614,8 +616,8 @@ function renderInspector() {
     const masks = sc.objects.filter(x => x !== o);
     F('Mask', C.sel([['', 'None'], ...masks.map(x => [x.id, x.name + (x.visible ? '' : ' (hidden)')])], o.mask || '', v => { if (v) o.mask = v; else delete o.mask; }));
     g.append(h('div', { class: 'sect' }, `At frame ${Math.round(ui.frame)}` + (ui.autoKey ? ' · auto-key on' : '')));
-    const lim = { alpha: [0, 100], scale: [1, 1000], clipL: [0, 100], clipR: [0, 100] };
-    for (const pr of KL.PROPS) {
+    const lim = { alpha: [0, 100], scale: [1, 1000], clipL: [0, 100], clipR: [0, 100], clipT: [0, 100], clipB: [0, 100], seq: [0, 100] };
+    for (const pr of KL.propsFor(o)) {
       const v = Math.round(KL.valueAt(o, pr, ui.frame) * 100) / 100;
       const e = C.num(v, nv => { const L = lim[pr]; if (L) nv = Math.min(L[1], Math.max(L[0], nv)); if ((pr === 'w' || pr === 'h') && nv < 1) nv = 1; setProp(o, pr, nv); }, { step: /rot/.test(pr) ? 0.5 : 1 });
       F(KL.PROP_LABEL[pr], h('span', { class: 'krow' }, e, keyToggle(o, pr)));
@@ -662,6 +664,10 @@ function renderInspector() {
       F('Skew', C.num(p.skew || 0, v => { p.skew = v; }, { min: -60, max: 60 }));
       F('Border', C.col(p.stroke, v => { p.stroke = v; }));
       F('Border width', C.num(p.strokeW || 0, v => { p.strokeW = Math.max(0, v); }, { min: 0 }));
+    } else if (o.type === 'sequence') {
+      F('Frames', h('span', {}, `${(p.frames || []).length} images`, ' ', mediaBtn('sequence', (url, r) => { snapshot(); p.frames = r.urls; sceneChanged(); renderInspector(); })));
+      F('Fit', C.sel([['cover', 'Fill (crop)'], ['contain', 'Fit inside'], ['fill', 'Stretch']], p.fit, v => { p.fit = v; }));
+      g.append(h('p', { class: 'note' }, 'The "Sequence %" track on the Transform tab and in the timeline picks the frame: key it 0 → 100 over the frames you want it to play.'));
     } else if (o.type === 'image' || o.type === 'video') {
       const kind = o.type;
       const prev = kind === 'image' ? h('img', { src: p.src || KL.SIL(), alt: '', style: 'width:64px;height:64px;object-fit:cover;border:1px solid var(--line);background:#ddd' }) : h('span', { class: 'note' }, p.src ? 'Video file set' : 'No video yet');
@@ -673,6 +679,10 @@ function renderInspector() {
     shadowFields(g, F, C, p);
   } else {
     const a = o.anim;
+    g.append(h('div', { class: 'sect' }, 'Preset'));
+    g.append(h('div', { class: 'sect' }, 'When its data changes'));
+    F('Update effect', C.sel([['none', 'Cut (no effect)'], ['fade', 'Cross-fade'], ['flip', 'Flip']], o.onChange || 'none', v => { if (v === 'none') delete o.onChange; else o.onChange = v; }));
+    g.append(h('p', { class: 'note' }, 'Plays when this field changes while the take is on air, e.g. a score updated from DataLinq, Template Data or RossTalk.'));
     g.append(h('div', { class: 'sect' }, 'Preset'));
     F('Effect', C.sel(KL.PRESETS, a.in, v => { a.in = v; }));
     F('Delay (ms)', C.num(a.delay, v => { a.delay = Math.max(0, v); }, { min: 0, step: 10 }));
@@ -694,7 +704,7 @@ function retime(sc, fps) {
 }
 function mediaBtn(kind, onUrl) {
   if (!api) return kind === 'image' ? fileBtn(onUrl) : h('span', { class: 'note' }, 'Video needs the desktop app');
-  return h('button', { class: 'mini', onclick: async () => { const r = await api.importMedia(kind); if (r) onUrl(r.url, r); } }, kind === 'video' ? 'Choose video…' : 'Choose…');
+  return h('button', { class: 'mini', onclick: async () => { const r = await api.importMedia(kind); if (r) onUrl(r.url, r); } }, kind === 'video' ? 'Choose video…' : kind === 'sequence' ? 'Choose frames…' : 'Choose…');
 }
 function fileBtn(onUrl) {
   const f = h('input', { type: 'file', accept: 'image/*', hidden: true });
@@ -717,7 +727,7 @@ function renderLayoutSide() { renderViewport(); renderInspector(); renderTimelin
 function addObject(type, grad) {
   const sc = curScene(); if (!sc) return toast('Select or create a scene first.');
   snapshot();
-  const sz = { text: [800, 90], rect: [600, 120], image: [400, 400], clock: [300, 80], ticker: [1600, 64], video: [960, 540], text3d: [1200, 300] }[type];
+  const sz = { text: [800, 90], rect: [600, 120], image: [400, 400], clock: [300, 80], ticker: [1600, 64], video: [960, 540], text3d: [1200, 300], sequence: [960, 540] }[type];
   const names = TYPE_NAME;
   const n = sc.objects.filter(o => o.type === type).length + 1;
   const o = O(type, names[type] + ' ' + n, Math.round((W - sz[0]) / 2), Math.round((H - sz[1]) / 2), sz[0], sz[1], grad ? { fill: '#1b6fa8', fill2: '#0b2f52' } : {});
@@ -783,7 +793,7 @@ function renderTimeline() {
     for (const f of KL.allKeyFrames(o)) tr.append(h('i', { class: 'kf sum' + (isSelKey(o.id, '*', f) ? ' sel' : ''), style: `left:${f * ppf}px`, 'data-obj': o.id, 'data-prop': '*', 'data-f': f, title: `Frame ${f} · all properties` }));
     grid.append(h('div', { class: 'tlrow' + (sel ? ' sel' : '') }, lab, tr));
     if (!exp) continue;
-    for (const p of KL.PROPS) {
+    for (const p of KL.propsFor(o)) {
       const has = KL.keyAt(o, p, ui.frame), anim = KL.isAnimated(o, p);
       const plab = h('div', { class: 'tllab sub', 'data-obj': o.id },
         h('button', { class: 'kbtn' + (has ? ' on' : anim ? ' anim' : ''), 'data-x': 'key', 'data-prop': p, title: has ? 'Remove key at the current frame' : 'Add key at the current frame' }, '◆'),
@@ -989,7 +999,10 @@ function renderTakeInsp() {
   const g = h('div', { class: 'td' }); box.append(g);
   for (const o of pubs) {
     const v = t.data[o.id] || {};
-    g.append(h('span', { class: 'k', title: o.name }, h('span', { class: 'ty ' + o.type }, TYPE_LETTER[o.type]), o.name));
+    const shown = v.vis != null ? v.vis : o.visible;
+    const vis = h('input', { type: 'checkbox', checked: shown, title: 'Show this object in this take (RossTalk: SETDATA ' + t.num + ':' + o.name + '.Visible:false)' });
+    vis.addEventListener('change', () => { snapshot(); t.data[o.id] = Object.assign({}, t.data[o.id], { vis: vis.checked }); if (vis.checked === o.visible) delete t.data[o.id].vis; after(); });
+    g.append(h('span', { class: 'k', title: o.name }, vis, h('span', { class: 'ty ' + o.type }, TYPE_LETTER[o.type]), o.name));
     if (v.link) g.append(dlEditor(t, o, after));
     else if (o.type === 'image' || o.type === 'video') {
       const im = o.type === 'image' ? h('img', { src: v.src || o.p.src || KL.SIL(), alt: '' }) : h('span', { class: 'note' }, v.src ? 'custom video' : 'scene video');
@@ -1002,7 +1015,12 @@ function renderTakeInsp() {
     } else if (o.type === 'text' || o.type === 'text3d') {
       const e = h('input', { class: 'in', value: v.text ?? o.p.text, placeholder: o.p.text });
       bindEdit(e, () => { t.data[o.id] = Object.assign({}, t.data[o.id], { text: e.value }); }, after);
-      g.append(e);
+      // counter buttons for numeric fields (scores, outs, balls/strikes, quarters): keep leading zeros like "07"
+      const cur = String(v.text ?? o.p.text ?? '').trim();
+      if (/^\d{1,4}$/.test(cur)) {
+        const bump = d => { const now = String(e.value).trim(); if (!/^\d{1,4}$/.test(now)) return; const n = Math.max(0, parseInt(now, 10) + d); const txt = String(n).padStart(now.length > 1 && now.startsWith('0') ? now.length : 1, '0'); snapshot(); e.value = txt; t.data[o.id] = Object.assign({}, t.data[o.id], { text: txt }); after(); };
+        g.append(h('span', { class: 'krow' }, e, h('button', { class: 'mini', title: 'Subtract 1', onclick: () => bump(-1) }, '−'), h('button', { class: 'mini', title: 'Add 1', onclick: () => bump(1) }, '+')));
+      } else g.append(e);
     } else g.append(h('span', { class: 'note' }, o.p.mode === 'timer' ? `timer ${o.p.timer}` : 'live clock'));
     g.append(o.type === 'clock' ? h('span') : h('button', { class: 'dlbtn' + (v.link ? ' on' : ''), title: v.link ? 'Unlink from DataLinq (keep a static value)' : 'Link this field to a DataLinq source', onclick: () => {
       snapshot();
@@ -1102,13 +1120,19 @@ function setData(num, fields) {
   const sc = sceneById(t.sceneId);
   const changed = [];
   for (const [k, v] of Object.entries(fields || {})) {
-    const o = sc.objects.find(x => x.name.toLowerCase() === String(k).toLowerCase());
+    // accepts plain names (LINE 1) and vMix-style names (HomeScore.Text, 1st Base.Source, TOPOFINN.Visible)
+    const key = String(k).trim(), m = key.match(/^(.*)\.(text|source|visible)$/i);
+    const find = n => sc.objects.find(x => x.name.toLowerCase() === n.toLowerCase());
+    const o = find(key) || (m && find(m[1]));
     if (!o) continue;
-    t.data[o.id] = Object.assign({}, t.data[o.id], (o.type === 'image' || o.type === 'video') ? { src: String(v) } : o.type === 'ticker' ? { items: String(v).replace(/\|/g, '\n') } : { text: String(v) });
-    delete t.data[o.id].link;
+    const prop = !find(key) && m ? m[2].toLowerCase() : null;
+    const cur = t.data[o.id] = Object.assign({}, t.data[o.id]);
+    if (prop === 'visible') { cur.vis = !/^(false|0|no|off|hide|hidden)$/i.test(String(v).trim()); changed.push(o.name + '.Visible'); continue; }
+    Object.assign(cur, (o.type === 'image' || o.type === 'video') ? { src: String(v) } : o.type === 'ticker' ? { items: String(v).replace(/\|/g, '\n') } : { text: String(v) });
+    delete cur.link;
     changed.push(o.name);
   }
-  if (!changed.length) return { ok: false, error: 'No matching field names. Use the published object names, e.g. LINE 1.' };
+  if (!changed.length) return { ok: false, error: 'No matching field names. Use object names such as LINE 1, or vMix-style HomeScore.Text / TOPOFINN.Visible.' };
   save(); liveUpdate(t);
   if (t.id === ui.selTake) { renderTakeInsp(); renderPreview(); }
   renderRundown();
@@ -1220,16 +1244,17 @@ async function importGT() {
   let last = null;
   for (const pkg of pkgs) {
     try {
-      const { scene, warnings } = GTImport.convert(pkg);
-      P.scenes.push(scene); last = scene;
-      msgs.push(`✔ ${pkg.name}: ${scene.objects.length} objects, ${scene.objects.filter(o => o.published).length} published fields (design ${scene.source.design}).`);
+      const { scene, scenes, warnings } = GTImport.convert(pkg);
+      for (const sc of scenes) P.scenes.push(sc);
+      last = scene;
+      for (const sc of scenes) msgs.push(`✔ ${sc.name}: ${sc.objects.length} objects, ${sc.objects.filter(o => o.published).length} published fields, in 0–${sc.tl.pause} / out ${sc.tl.pause}–${sc.tl.end} frames (design ${sc.source.design}).`);
       warnings.forEach(w => msgs.push('   ' + w));
     } catch (e) { msgs.push(`✘ ${pkg.name}: ${e.message}`); }
   }
   if (!last) { undoStack.pop(); }
   else { ui.sceneId = last.id; ui.selObj = null; ui.cat = 'GT'; ui.frame = KL.tlOf(last).pause; save(); setMode('layout'); }
   modal('vMix title import', h('div', {}, h('pre', { class: 'stat' + (last ? ' ok' : ' bad') }, msgs.join('\n')),
-    h('p', { class: 'note' }, 'Text and image elements become published fields you can fill per take or link to DataLinq. vMix animations are not carried over; each object gets a fade you can replace with keyframes.')), [['Close']]);
+    h('p', { class: 'note' }, 'Text and images become published fields (fill them per take, link them to DataLinq, or set them over RossTalk with vMix-style names like HomeScore.Text). The title\'s in/out storyboards become editable keyframes, and its data-change fades become cross-fades. Fonts the title uses must be installed on this computer or imported with File › Import Font.')), [['Close']]);
 }
 
 /* ======================= project files ======================= */

@@ -110,7 +110,16 @@ HTTP endpoints:
 **File › Export DashBoard Panel** writes a CustomPanel `.grid` with take/out buttons for the rundown, per-channel/layer clears, and Start/Stop/Reset for each timer.
 
 ### vMix titles and fonts
-- **File › Import vMix GT Title…** imports `.gtzip`, `.gtxml` and legacy `.xaml` titles. Named fields become published fields.
+- **File › Import vMix GT Title…** imports `.gtzip` packages from GT Title Designer, plus `.gtxml` and legacy `.xaml` titles:
+  - Layers, positions, sizes, gradients, bitmap fills, text styling, opacity, rotation, drop shadows and masks.
+  - Images come from the package; animated image sequences (bumpers, wipes) become *Image sequence* objects.
+  - The **TransitionIn/Out storyboards** (Reveal, Fly, Fade, ImageSequence) become editable keyframes.
+  - **DataChange** storyboards become cross-fades when that field updates on air.
+  - A layer that is hidden at the start and brought in by a **Page** storyboard is imported as its own overlay scene (layer 11), so you take it separately.
+  - Text and images become published fields. `DataFlags="Hidden"` labels stay fixed.
+- Fields can be set over RossTalk/HTTP with vMix-style names: `SETDATA 2001:HomeScore.Text:3`, `SETDATA 2001:TOPOFINN.Visible:false`, `/api/set/2001?HomeScore.Text=3`.
+- **Template Data** has a **Show** checkbox per field, and **+ / −** buttons on number fields for scores, outs and counts.
+- Titles often use Windows fonts (Bahnschrift, Franklin Gothic). On Windows they render as designed; on a Mac, import the font with File › Import Font… or Keyline falls back to Barlow Condensed.
 - **File › Import Font…** adds TTF/OTF/WOFF/WOFF2 fonts. They work in 2D and 3D text and are carried into the outputs and saved projects.
 
 ## Projects and media
@@ -139,7 +148,7 @@ npm run test:e2e
 ```
 
 - `npm test` runs unit tests: DataLinq, RossTalk/HTTP, and the NDI FFI against a fake libndi.
-- `npm run test:e2e` drives the full app on Linux with Xvfb: 47 scenarios covering 3D text, timers, channels, NDI fill+key, media, Excel/JSON, and undo.
+- `npm run test:e2e` drives the full app on Linux with Xvfb: 63 scenarios covering 3D text, timers, channels, NDI fill+key, media, Excel/JSON, undo and vMix GT import.
 
 ```bash
 npm run dist:win

@@ -1,7 +1,7 @@
 {
   "name": "keyline-cg-studio",
   "productName": "Keyline CG Studio",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Broadcast character generator with keyframe animation, NDI output, DataLinq and RossTalk control",
   "main": "src/main.js",
   "author": "Keyline",
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/run-tests.js",
-    "test:e2e": "xvfb-run -a node test/e2e.js && xvfb-run -a node test/e2e-v3.js",
+    "test:e2e": "xvfb-run -a node test/e2e.js && xvfb-run -a node test/e2e-v3.js && xvfb-run -a node test/e2e-gt.js",
     "dist:win": "electron-builder --win --x64",
     "dist:mac": "electron-builder --mac --x64 --arm64"
   },
